@@ -3,6 +3,7 @@
 [![CI](https://github.com/milsidie/nixlauncher/actions/workflows/ci.yml/badge.svg)](https://github.com/milsidie/nixlauncher/actions/workflows/ci.yml)
 [![Nightly](https://img.shields.io/github/v/release/milsidie/nixlauncher?include_prereleases&label=nightly)](https://github.com/milsidie/nixlauncher/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Package](https://img.shields.io/badge/ghcr.io-nixlauncher-blue)](https://github.com/milsidie/nixlauncher/pkgs/container/nixlauncher)
 
 ** Консольный лаунчер Minecraft 26.3 на Horizon для Linux и NixOS — офлайн и лицензионный аккаунт.**
 
@@ -120,6 +121,19 @@ $XDG_DATA_HOME/nixlauncher
 - `aarch64 / arm64` — ждёт `horizon-linux-aarch64.tar.gz`; пока её нет, лаунчер скажет об этом явно.
 
 Каждый пуш в `main` создаёт новый обычный релиз с тегом `nightly-<run_id>` (не pre-release) и двумя архивами: `nixlauncher-offline-*` и `nixlauncher-msa-*`. Теги `v*` дают отдельные релизы.
+
+---
+
+## 🐳 Container package
+
+Образ публикуется в GitHub Container Registry при каждом пуше и появляется во вкладке Packages:
+
+```bash
+docker pull ghcr.io/milsidie/nixlauncher:latest
+docker run --rm ghcr.io/milsidie/nixlauncher:latest --help
+docker run --rm -v "$PWD/skin.png:/skin.png" ghcr.io/milsidie/nixlauncher:latest \
+  --nickname <your_nickname> --skin /skin.png
+```
 
 ---
 

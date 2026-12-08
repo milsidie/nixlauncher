@@ -1,0 +1,8 @@
+target
+.git
+.gitignore
+*.log
+config.ini
+config-msa.ini
+msa.json
+skin

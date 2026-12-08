@@ -3,6 +3,7 @@
 [![CI](https://github.com/milsidie/nixlauncher/actions/workflows/ci.yml/badge.svg)](https://github.com/milsidie/nixlauncher/actions/workflows/ci.yml)
 [![Nightly](https://img.shields.io/github/v/release/milsidie/nixlauncher?include_prereleases&label=nightly)](https://github.com/milsidie/nixlauncher/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Package](https://img.shields.io/badge/ghcr.io-nixlauncher-blue)](https://github.com/milsidie/nixlauncher/pkgs/container/nixlauncher)
 
 ** A console launcher for Minecraft 26.3 on Horizon — Linux / NixOS, offline and licensed accounts.**
 
@@ -120,6 +121,19 @@ For another dated release: `NIXLAUNCHER_HORIZON_TAG`.
 - `aarch64 / arm64` — waits for `horizon-linux-aarch64.tar.gz`; until then the launcher says so clearly.
 
 Every push to `main` creates a new regular release tagged `nightly-<run_id>` (not a pre-release) with two archives: `nixlauncher-offline-*` and `nixlauncher-msa-*`. `v*` tags produce separate releases.
+
+---
+
+## 🐳 Container package
+
+An image is published to GitHub Container Registry on every push and shows up under Packages:
+
+```bash
+docker pull ghcr.io/milsidie/nixlauncher:latest
+docker run --rm ghcr.io/milsidie/nixlauncher:latest --help
+docker run --rm -v "$PWD/skin.png:/skin.png" ghcr.io/milsidie/nixlauncher:latest \
+  --nickname <your_nickname> --skin /skin.png
+```
 
 ---
 
