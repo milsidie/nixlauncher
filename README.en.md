@@ -5,7 +5,7 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Package](https://img.shields.io/badge/ghcr.io-nixlauncher-blue)](https://github.com/milsidie/nixlauncher/pkgs/container/nixlauncher)
 
-** A console launcher for Minecraft 26.3 on Horizon — Linux / NixOS, offline and licensed accounts.**
+A console launcher for Minecraft 26.3 on Horizon — Linux / NixOS, offline and licensed accounts.
 
 [English](README.en.md) · [Русский](README.md)
 
