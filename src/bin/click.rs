@@ -13,8 +13,12 @@ struct Config {
     #[serde(default = "default_height")]
     height: u32,
 }
-fn default_width() -> u32 { 854 }
-fn default_height() -> u32 { 480 }
+fn default_width() -> u32 {
+    854
+}
+fn default_height() -> u32 {
+    480
+}
 fn config_path() -> Result<PathBuf> {
     if let Ok(path) = std::env::var("NIXLAUNCHER_CONFIG") {
         return Ok(PathBuf::from(path));
@@ -75,7 +79,9 @@ fn real_main() -> Result<()> {
     println!(
         "[настройки] {} / {}",
         config.nickname,
-        skin.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "без скина".into())
+        skin.as_ref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "без скина".into())
     );
     let options = pipeline::Options {
         nickname: config.nickname,

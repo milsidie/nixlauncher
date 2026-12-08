@@ -2,7 +2,11 @@ use clap::Parser;
 use nixlauncher::{pipeline, platform};
 use std::path::PathBuf;
 #[derive(Parser, Debug)]
-#[command(name = "clilauncher", version = "0.2.0", about = "Консольный лаунчер Minecraft 26.3 (Horizon, Linux)")]
+#[command(
+    name = "clilauncher",
+    version = "0.2.0",
+    about = "Консольный лаунчер Minecraft 26.3 (Horizon, Linux)"
+)]
 struct Cli {
     #[arg(long, value_name = "NICK")]
     nickname: String,

@@ -90,7 +90,9 @@ pub fn download(
     on_progress: Option<&dyn Fn(u64, u64)>,
 ) -> Result<bool> {
     if let Some(size) = expected_size {
-        if fs::metadata(dest).map(|m| m.len() == size).unwrap_or(false) && file_matches(dest, expected) {
+        if fs::metadata(dest).map(|m| m.len() == size).unwrap_or(false)
+            && file_matches(dest, expected)
+        {
             return Ok(false);
         }
     } else if dest.is_file() && file_matches(dest, expected) {
@@ -197,7 +199,12 @@ pub struct Task {
     pub sha1: String,
     pub size: u64,
 }
-pub fn download_all(client: &Client, tasks: Vec<Task>, concurrency: usize, label: &str) -> Result<()> {
+pub fn download_all(
+    client: &Client,
+    tasks: Vec<Task>,
+    concurrency: usize,
+    label: &str,
+) -> Result<()> {
     let total = tasks.len();
     if total == 0 {
         return Ok(());
@@ -226,7 +233,10 @@ pub fn download_all(client: &Client, tasks: Vec<Task>, concurrency: usize, label
                     None,
                 );
                 if let Err(err) = result {
-                    errors.lock().unwrap().push(format!("{}: {err}", task.dest.display()));
+                    errors
+                        .lock()
+                        .unwrap()
+                        .push(format!("{}: {err}", task.dest.display()));
                 }
                 let n = done.fetch_add(1, Ordering::Relaxed) + 1;
                 if n % 50 == 0 || n == total {
@@ -242,7 +252,12 @@ pub fn download_all(client: &Client, tasks: Vec<Task>, concurrency: usize, label
         bail!(
             "{} файлов не удалось скачать:\n{}",
             errors.len(),
-            errors.iter().take(8).cloned().collect::<Vec<_>>().join("\n")
+            errors
+                .iter()
+                .take(8)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join("\n")
         )
     }
 }

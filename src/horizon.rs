@@ -1,18 +1,16 @@
+use crate::archive;
+use crate::net::{self, Expected, Task};
+use crate::platform;
 use anyhow::{bail, Context, Result};
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use reqwest::blocking::Client;
 use serde_json::Value;
-use sha2::{Digest as _, Sha256};
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
-use crate::archive;
-use crate::net::{self, Expected, Task};
-use crate::platform;
 const RELEASE_TAG: &str = "nightly-2026-11-22-f1bb66f";
 const MAX_ASSET_BYTES: u64 = 160 * 1024 * 1024;
-const CHECKSUMS_LIMIT: u64 = 16 * 1024;
 const RELEASE_KEY_HEX: &str = "314e2888841c0b1919bdbc128e35eced2c920ae33acb0450de719a258646d20c";
 const RUNTIME_INDEX: &str =
     "https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
@@ -75,7 +73,8 @@ fn verify_signature(tag: &str, sums: &[u8], sigs: &str) -> Result<()> {
         if line.is_empty() {
             continue;
         }
-        if let Ok(bytes) = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, line) {
+        if let Ok(bytes) = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, line)
+        {
             if bytes.len() != 64 {
                 continue;
             }
@@ -154,12 +153,13 @@ pub fn ensure_build(
     let prepare_exe = dir.join(platform::PREPARE_NAME);
     if dir.join(".installed").is_file() && client_exe.is_file() && prepare_exe.is_file() {
         println!("  сборка уже установлена: {tag}");
+        let resources = resources_for(&dir, "26.3");
         return Ok(Build {
             tag,
             dir,
             client: client_exe,
             prepare: prepare_exe,
-            resources: resources_for(&dir, "26.3"),
+            resources,
         });
     }
     println!("  качаю {asset_name} с {}", platform::MIRROR);
@@ -196,12 +196,15 @@ pub fn ensure_build(
     let _ = fs::remove_dir_all(&tmp);
     let _ = fs::remove_file(&archive);
     println!("  установлена сборка {tag}");
+    let client = dir.join(platform::CLIENT_NAME);
+    let prepare = dir.join(platform::PREPARE_NAME);
+    let resources = resources_for(&dir, "26.3");
     Ok(Build {
         tag,
         dir,
-        client: dir.join(platform::CLIENT_NAME),
-        prepare: dir.join(platform::PREPARE_NAME),
-        resources: resources_for(&dir, "26.3"),
+        client,
+        prepare,
+        resources,
     })
 }
 fn resources_for(dir: &Path, minecraft: &str) -> PathBuf {
@@ -384,7 +387,9 @@ pub fn install_minecraft_files(
             continue;
         }
         let artifact = &library["downloads"]["artifact"];
-        let Some(rel) = artifact["path"].as_str() else { continue };
+        let Some(rel) = artifact["path"].as_str() else {
+            continue;
+        };
         let mut dest = paths.minecraft.join("libraries");
         for part in Path::new(rel).components() {
             if let Component::Normal(name) = part {
@@ -402,9 +407,7 @@ pub fn install_minecraft_files(
         .join("assets")
         .join("indexes")
         .join(format!("{index_id}.json"));
-    let index_url = index["url"]
-        .as_str()
-        .context("у assetIndex нет URL")?;
+    let index_url = index["url"].as_str().context("у assetIndex нет URL")?;
     net::download(
         client,
         index_url,
@@ -415,8 +418,14 @@ pub fn install_minecraft_files(
         None,
     )?;
     let assets: Value = serde_json::from_slice(&fs::read(&index_path)?)?;
-    for object in assets["objects"].as_object().into_iter().flat_map(|m| m.values()) {
-        let Some(hash) = object["hash"].as_str() else { continue };
+    for object in assets["objects"]
+        .as_object()
+        .into_iter()
+        .flat_map(|m| m.values())
+    {
+        let Some(hash) = object["hash"].as_str() else {
+            continue;
+        };
         if hash.len() != 40 || !hash.bytes().all(|c| c.is_ascii_hexdigit()) {
             continue;
         }
@@ -436,7 +445,10 @@ pub fn install_minecraft_files(
                 .join(hash),
         );
     }
-    println!("  файлов Minecraft: {} (проверка SHA-1 каждого)", tasks.len());
+    println!(
+        "  файлов Minecraft: {} (проверка SHA-1 каждого)",
+        tasks.len()
+    );
     net::download_all(client, tasks, 16, "Minecraft")?;
     fs::write(
         &marker,
@@ -468,7 +480,9 @@ pub fn ensure_java(
             return Ok(dir);
         }
         let index: Value = net::get_json(client, RUNTIME_INDEX)?;
-        let maybe_url = index[key][component][0]["manifest"]["url"].as_str().map(str::to_owned);
+        let maybe_url = index[key][component][0]["manifest"]["url"]
+            .as_str()
+            .map(str::to_owned);
         if let Some(url) = maybe_url {
             match managed_runtime_from(client, &dir, &url) {
                 Ok(()) => {
@@ -479,7 +493,10 @@ pub fn ensure_java(
             }
         }
     }
-    let cache = paths.horizon.join("java").join(format!("microsoft-{major}"));
+    let cache = paths
+        .horizon
+        .join("java")
+        .join(format!("microsoft-{major}"));
     if let Some(home) = find_java_home(&cache, 4) {
         println!("  Java {major} уже установлена: {}", home.display());
         return Ok(home);
@@ -493,7 +510,10 @@ pub fn ensure_java(
     if sum.len() != 64 || !sum.bytes().all(|c| c.is_ascii_hexdigit()) {
         bail!("в ответе Microsoft некорректный SHA-256");
     }
-    let archive_path = paths.horizon.join("java").join(format!("microsoft-{major}.tar.gz"));
+    let archive_path = paths
+        .horizon
+        .join("java")
+        .join(format!("microsoft-{major}.tar.gz"));
     let _ = fs::remove_file(&archive_path);
     net::download(
         client,
@@ -573,11 +593,16 @@ pub fn prepare_resources(
         .stderr(Stdio::null())
         .spawn()
         .with_context(|| "не удалось запустить horizon-prepare")?;
-    let stdout = child.stdout.take().context("нет stdout у horizon-prepare")?;
+    let stdout = child
+        .stdout
+        .take()
+        .context("нет stdout у horizon-prepare")?;
     let mut last_error = None;
     let mut last_percent = None;
     for line in BufReader::new(stdout).lines().flatten() {
-        let Ok(value) = serde_json::from_str::<Value>(&line) else { continue };
+        let Ok(value) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
         if let Some(error) = value["error"].as_str() {
             last_error = Some(error.to_owned());
         }
@@ -601,7 +626,13 @@ pub fn prepare_resources(
     }
     Ok(())
 }
-fn client_args(build: &Build, game_dir: &Path, nickname: &str, width: u32, height: u32) -> Vec<String> {
+fn client_args(
+    build: &Build,
+    game_dir: &Path,
+    nickname: &str,
+    width: u32,
+    height: u32,
+) -> Vec<String> {
     vec![
         "--resources".into(),
         build.resources.to_string_lossy().into_owned(),
@@ -630,9 +661,10 @@ fn command_for(
     command.args(client_args(build, game_dir, nickname, width, height));
     command.current_dir(&build.dir);
     if let Some(file) = skin_file {
-        command
-            .env("HORIZON_OFFLINE_SKIN", file)
-            .env("HORIZON_OFFLINE_SKIN_MODEL", skin_model.unwrap_or("classic"));
+        command.env("HORIZON_OFFLINE_SKIN", file).env(
+            "HORIZON_OFFLINE_SKIN_MODEL",
+            skin_model.unwrap_or("classic"),
+        );
     }
     command
 }
@@ -646,11 +678,13 @@ pub fn launch(
     height: u32,
 ) -> Result<i32> {
     fs::create_dir_all(game_dir)?;
-    let mut child = command_for(build, game_dir, nickname, skin_file, skin_model, width, height)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .with_context(|| format!("не удалось запустить {}", build.client.display()))?;
+    let mut child = command_for(
+        build, game_dir, nickname, skin_file, skin_model, width, height,
+    )
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .spawn()
+    .with_context(|| format!("не удалось запустить {}", build.client.display()))?;
     let stdout = child.stdout.take().context("нет stdout у Horizon")?;
     let stderr = child.stderr.take().context("нет stderr у Horizon")?;
     let out_thread = std::thread::spawn(move || {
@@ -684,10 +718,12 @@ pub fn launch_detached(
     }
     let stdout = File::create(log)?;
     let stderr = stdout.try_clone()?;
-    command_for(build, game_dir, nickname, skin_file, skin_model, width, height)
-        .stdout(Stdio::from(stdout))
-        .stderr(Stdio::from(stderr))
-        .spawn()
-        .with_context(|| format!("не удалось запустить {}", build.client.display()))?;
+    command_for(
+        build, game_dir, nickname, skin_file, skin_model, width, height,
+    )
+    .stdout(Stdio::from(stdout))
+    .stderr(Stdio::from(stderr))
+    .spawn()
+    .with_context(|| format!("не удалось запустить {}", build.client.display()))?;
     Ok(())
 }

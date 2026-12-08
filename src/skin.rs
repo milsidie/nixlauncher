@@ -22,10 +22,8 @@ pub fn prepare(source: &Path, dest: &Path) -> Result<Skin> {
     }
     let (width, height) = read_ihdr(&bytes)?;
     let legacy = width == 64 && (height == 64 || height == 32);
-    let hd = width % 64 == 0
-        && width <= 1024
-        && (height == width || height * 2 == width)
-        && width > 64;
+    let hd =
+        width % 64 == 0 && width <= 1024 && (height == width || height * 2 == width) && width > 64;
     if !legacy && !hd {
         bail!(
             "размер скина {}×{} не подходит: нужно 64×64, 64×32 или HD кратно 64 (например 128×128)",
@@ -166,7 +164,12 @@ fn detect_variant(rgba: &[u8], width: u32, height: u32) -> &'static str {
     if height < 64 || width < 64 {
         return "classic";
     }
-    let regions = [(50, 16, 2, 4), (54, 20, 2, 12), (42, 48, 2, 4), (46, 52, 2, 12)];
+    let regions = [
+        (50, 16, 2, 4),
+        (54, 20, 2, 12),
+        (42, 48, 2, 4),
+        (46, 52, 2, 12),
+    ];
     let states: Vec<Area> = regions
         .iter()
         .map(|&(x, y, w, h)| area(rgba, width, x, y, w, h))
@@ -174,5 +177,9 @@ fn detect_variant(rgba: &[u8], width: u32, height: u32) -> &'static str {
     let slim = states.iter().any(|s| *s == Area::Transparent)
         || states.iter().all(|s| *s == Area::Black)
         || states.iter().all(|s| *s == Area::White);
-    if slim { "slim" } else { "classic" }
+    if slim {
+        "slim"
+    } else {
+        "classic"
+    }
 }
