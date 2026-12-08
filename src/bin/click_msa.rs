@@ -22,8 +22,8 @@ fn load_config(path: &Path) -> Result<Ini> {
             .with_context(|| format!("failed to create {}", path.display()))?;
         println!("[config] template created at {}", path.display());
     }
-    let text = fs::read_to_string(path)
-        .with_context(|| format!("failed to read {}", path.display()))?;
+    let text =
+        fs::read_to_string(path).with_context(|| format!("failed to read {}", path.display()))?;
     Ok(Ini::parse(&text))
 }
 

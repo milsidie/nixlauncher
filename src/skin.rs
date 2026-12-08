@@ -12,8 +12,8 @@ pub struct Skin {
     pub downscaled: bool,
 }
 pub fn prepare(source: &Path, dest: &Path) -> Result<Skin> {
-    let bytes = fs::read(source)
-        .with_context(|| format!("failed to read skin {}", source.display()))?;
+    let bytes =
+        fs::read(source).with_context(|| format!("failed to read skin {}", source.display()))?;
     if bytes.len() > MAX_SKIN_BYTES {
         bail!("skin is larger than 1 MB — Horizon won't accept it");
     }
@@ -55,8 +55,7 @@ pub fn prepare(source: &Path, dest: &Path) -> Result<Skin> {
     if let Some(parent) = dest.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(dest, &out_bytes)
-        .with_context(|| format!("failed to write {}", dest.display()))?;
+    fs::write(dest, &out_bytes).with_context(|| format!("failed to write {}", dest.display()))?;
     Ok(Skin {
         variant,
         width: out_w,

@@ -31,22 +31,20 @@ fn load_config(path: &Path) -> Result<Ini> {
         println!("[config] template created at {}", path.display());
         bail!("set nickname and skin in {} and run again", path.display());
     }
-    let text = fs::read_to_string(path)
-        .with_context(|| format!("failed to read {}", path.display()))?;
+    let text =
+        fs::read_to_string(path).with_context(|| format!("failed to read {}", path.display()))?;
     Ok(Ini::parse(&text))
 }
 
 fn resolve_skin(value: Option<&str>, config: &Path) -> Option<PathBuf> {
-    value
-        .filter(|raw| !raw.is_empty())
-        .map(|raw| {
-            let path = PathBuf::from(raw);
-            if path.is_absolute() {
-                path
-            } else {
-                config.parent().unwrap_or(config).join(path)
-            }
-        })
+    value.filter(|raw| !raw.is_empty()).map(|raw| {
+        let path = PathBuf::from(raw);
+        if path.is_absolute() {
+            path
+        } else {
+            config.parent().unwrap_or(config).join(path)
+        }
+    })
 }
 
 fn main() {
@@ -80,8 +78,7 @@ fn real_main() -> Result<()> {
     println!(
         "[config] {} / {}",
         nickname,
-        skin
-            .as_ref()
+        skin.as_ref()
             .map(|p| p.display().to_string())
             .unwrap_or_else(|| "no skin".into())
     );

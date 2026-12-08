@@ -13,7 +13,11 @@ impl Ini {
         let mut values = HashMap::new();
         for line in text.lines() {
             let line = line.trim().trim_start_matches('\u{feff}').trim();
-            if line.is_empty() || line.starts_with(';') || line.starts_with('#') || line.starts_with('[') {
+            if line.is_empty()
+                || line.starts_with(';')
+                || line.starts_with('#')
+                || line.starts_with('[')
+            {
                 continue;
             }
             if let Some((key, value)) = line.split_once('=') {
@@ -27,7 +31,9 @@ impl Ini {
     }
 
     pub fn get(&self, key: &str) -> Option<&str> {
-        self.values.get(&key.to_ascii_lowercase()).map(String::as_str)
+        self.values
+            .get(&key.to_ascii_lowercase())
+            .map(String::as_str)
     }
 
     pub fn write(path: &Path, lines: &[(&str, &str)]) -> std::io::Result<()> {
