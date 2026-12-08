@@ -32,7 +32,7 @@ pub fn get_bytes(client: &Client, url: &str) -> Result<Vec<u8>> {
 }
 pub fn get_text(client: &Client, url: &str) -> Result<String> {
     let bytes = get_bytes(client, url)?;
-    Ok(String::from_utf8(bytes).with_context(|| format!("некорректный текст по адресу {url}"))?)
+    String::from_utf8(bytes).with_context(|| format!("некорректный текст по адресу {url}"))
 }
 pub fn get_json<T: DeserializeOwned>(client: &Client, url: &str) -> Result<T> {
     let bytes = get_bytes(client, url)?;
@@ -239,7 +239,7 @@ pub fn download_all(
                         .push(format!("{}: {err}", task.dest.display()));
                 }
                 let n = done.fetch_add(1, Ordering::Relaxed) + 1;
-                if n % 50 == 0 || n == total {
+                if n.is_multiple_of(50) || n == total {
                     println!("  [{label}] {n}/{total} файлов");
                 }
             });

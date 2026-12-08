@@ -90,7 +90,7 @@ fn decode_rgba(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>)> {
     match info.color_type {
         ColorType::Rgba => rgba.extend_from_slice(&buf),
         ColorType::Rgb => {
-            for px in buf.chunks_exact(3) {
+            for px in buf.as_chunks::<3>().0 {
                 rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
             }
         }
@@ -100,7 +100,7 @@ fn decode_rgba(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>)> {
             }
         }
         ColorType::GrayscaleAlpha => {
-            for px in buf.chunks_exact(2) {
+            for px in buf.as_chunks::<2>().0 {
                 rgba.extend_from_slice(&[px[0], px[0], px[0], px[1]]);
             }
         }
@@ -174,7 +174,7 @@ fn detect_variant(rgba: &[u8], width: u32, height: u32) -> &'static str {
         .iter()
         .map(|&(x, y, w, h)| area(rgba, width, x, y, w, h))
         .collect();
-    let slim = states.iter().any(|s| *s == Area::Transparent)
+    let slim = states.contains(&Area::Transparent)
         || states.iter().all(|s| *s == Area::Black)
         || states.iter().all(|s| *s == Area::White);
     if slim {

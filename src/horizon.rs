@@ -89,7 +89,7 @@ fn verify_signature(tag: &str, sums: &[u8], sigs: &str) -> Result<()> {
 }
 fn checksum_for<'a>(sums: &'a str, file: &str) -> Option<&'a str> {
     for line in sums.lines() {
-        let mut parts = line.trim().split_whitespace();
+        let mut parts = line.split_whitespace();
         let (Some(hash), Some(name)) = (parts.next(), parts.next()) else {
             continue;
         };
@@ -599,7 +599,7 @@ pub fn prepare_resources(
         .context("нет stdout у horizon-prepare")?;
     let mut last_error = None;
     let mut last_percent = None;
-    for line in BufReader::new(stdout).lines().flatten() {
+    for line in BufReader::new(stdout).lines().map_while(Result::ok) {
         let Ok(value) = serde_json::from_str::<Value>(&line) else {
             continue;
         };
@@ -702,6 +702,7 @@ pub fn launch(
     let _ = err_thread.join();
     Ok(status.code().unwrap_or(-1))
 }
+#[allow(clippy::too_many_arguments)]
 pub fn launch_detached(
     build: &Build,
     game_dir: &Path,

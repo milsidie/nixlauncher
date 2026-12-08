@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use nixlauncher::{pipeline, platform};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 #[derive(Debug, Deserialize, Serialize)]
 struct Config {
     nickname: String,
@@ -51,13 +51,13 @@ fn load_config(path: &PathBuf) -> Result<Config> {
     serde_json::from_str(&text)
         .with_context(|| format!("некорректный config.json: {}", path.display()))
 }
-fn resolve_skin(value: Option<String>, config: &PathBuf) -> Option<PathBuf> {
+fn resolve_skin(value: Option<String>, config: &Path) -> Option<PathBuf> {
     value.map(|raw| {
         let path = PathBuf::from(&raw);
         if path.is_absolute() {
             path
         } else {
-            config.parent().unwrap_or(config.as_path()).join(path)
+            config.parent().unwrap_or(config).join(path)
         }
     })
 }
