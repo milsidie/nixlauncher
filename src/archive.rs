@@ -10,7 +10,7 @@ pub fn extract_tar_gz(archive: &Path, dest: &Path) -> Result<()> {
     }
     fs::create_dir_all(dest)?;
     let file =
-        File::open(archive).with_context(|| format!("не удалось открыть {}", archive.display()))?;
+        File::open(archive).with_context(|| format!("failed to open {}", archive.display()))?;
     let mut tar = tar::Archive::new(GzDecoder::new(file));
     for item in tar.entries()? {
         let mut entry = item?;
@@ -31,7 +31,7 @@ pub fn extract_tar_gz(archive: &Path, dest: &Path) -> Result<()> {
         } else if kind.is_symlink() {
             let link = entry
                 .link_name()?
-                .context("в архиве симлинк без цели")?
+                .context("symlink without a target in the archive")?
                 .into_owned();
             let link_rel = safe_relative(&link)?;
             let _ = std::os::unix::fs::symlink(link_rel, &target);
@@ -45,11 +45,11 @@ fn safe_relative(path: &Path) -> Result<PathBuf> {
         match part {
             Component::Normal(name) => result.push(name),
             Component::CurDir => {}
-            _ => anyhow::bail!("небезопасный путь в архиве: {}", path.display()),
+            _ => anyhow::bail!("unsafe path in archive: {}", path.display()),
         }
     }
     if result.as_os_str().is_empty() {
-        anyhow::bail!("пустой путь в архиве");
+        anyhow::bail!("empty path in archive");
     }
     Ok(result)
 }

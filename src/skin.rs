@@ -13,12 +13,12 @@ pub struct Skin {
 }
 pub fn prepare(source: &Path, dest: &Path) -> Result<Skin> {
     let bytes = fs::read(source)
-        .with_context(|| format!("не удалось прочитать скин {}", source.display()))?;
+        .with_context(|| format!("failed to read skin {}", source.display()))?;
     if bytes.len() > MAX_SKIN_BYTES {
-        bail!("скин больше 1 МБ — Horizon такой не примет");
+        bail!("skin is larger than 1 MB — Horizon won't accept it");
     }
     if bytes.len() < 24 || &bytes[..8] != PNG_SIGNATURE {
-        bail!("это не PNG-файл");
+        bail!("not a PNG file");
     }
     let (width, height) = read_ihdr(&bytes)?;
     let legacy = width == 64 && (height == 64 || height == 32);
@@ -26,7 +26,7 @@ pub fn prepare(source: &Path, dest: &Path) -> Result<Skin> {
         width % 64 == 0 && width <= 1024 && (height == width || height * 2 == width) && width > 64;
     if !legacy && !hd {
         bail!(
-            "размер скина {}×{} не подходит: нужно 64×64, 64×32 или HD кратно 64 (например 128×128)",
+            "skin size {}×{} is unsupported: use 64×64, 64×32, or an HD size that is a multiple of 64 (for example 128×128)",
             width,
             height
         );
@@ -56,7 +56,7 @@ pub fn prepare(source: &Path, dest: &Path) -> Result<Skin> {
         fs::create_dir_all(parent)?;
     }
     fs::write(dest, &out_bytes)
-        .with_context(|| format!("не удалось записать {}", dest.display()))?;
+        .with_context(|| format!("failed to write {}", dest.display()))?;
     Ok(Skin {
         variant,
         width: out_w,
@@ -66,7 +66,7 @@ pub fn prepare(source: &Path, dest: &Path) -> Result<Skin> {
 }
 fn read_ihdr(bytes: &[u8]) -> Result<(u32, u32)> {
     if &bytes[12..16] != b"IHDR" {
-        bail!("в PNG нет IHDR");
+        bail!("PNG has no IHDR");
     }
     let width = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
     let height = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
@@ -77,11 +77,11 @@ fn decode_rgba(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>)> {
     decoder.set_transformations(Transformations::EXPAND);
     let mut reader = decoder
         .read_info()
-        .with_context(|| "не удалось прочитать PNG скина")?;
+        .with_context(|| "failed to read skin PNG")?;
     let mut buf = vec![0u8; reader.output_buffer_size()];
     let info = reader
         .next_frame(&mut buf)
-        .with_context(|| "не удалось декодировать PNG скина")?;
+        .with_context(|| "failed to decode skin PNG")?;
     buf.truncate(info.buffer_size());
     let width = info.width;
     let height = info.height;
@@ -104,10 +104,10 @@ fn decode_rgba(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>)> {
                 rgba.extend_from_slice(&[px[0], px[0], px[0], px[1]]);
             }
         }
-        ColorType::Indexed => bail!("не удалось разобрать палитру PNG скина"),
+        ColorType::Indexed => bail!("failed to parse skin PNG palette"),
     }
     if rgba.len() < pixels * 4 {
-        bail!("PNG скина обрезан");
+        bail!("skin PNG is truncated");
     }
     Ok((width, height, rgba))
 }

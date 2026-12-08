@@ -57,14 +57,14 @@ pub fn signed_asset_hash(client: &Client) -> Result<(String, String)> {
     let asset = platform::game_asset_name()?;
     let text = String::from_utf8_lossy(&sums);
     let checksum = checksum_for(&text, asset)
-        .with_context(|| format!("в подписанном списке нет {asset}"))?
+        .with_context(|| format!("{asset} is missing from the signed list"))?
         .to_owned();
     Ok((checksum, asset.to_owned()))
 }
 fn verify_signature(tag: &str, sums: &[u8], sigs: &str) -> Result<()> {
     let raw_key: [u8; 32] = hex::decode(RELEASE_KEY_HEX)?
         .try_into()
-        .map_err(|_| anyhow::anyhow!("неверный ключ подписи Horizon"))?;
+        .map_err(|_| anyhow::anyhow!("invalid Horizon release key"))?;
     let key = VerifyingKey::from_bytes(&raw_key)?;
     let mut message = format!("horizon release {tag}\n").into_bytes();
     message.extend_from_slice(sums);
@@ -85,7 +85,7 @@ fn verify_signature(tag: &str, sums: &[u8], sigs: &str) -> Result<()> {
             }
         }
     }
-    bail!("подпись релиза Horizon не прошла проверку — установка остановлена")
+    bail!("Horizon release signature verification failed — installation stopped")
 }
 fn checksum_for<'a>(sums: &'a str, file: &str) -> Option<&'a str> {
     for line in sums.lines() {
@@ -145,14 +145,14 @@ pub fn ensure_build(
 ) -> Result<Build> {
     fs::create_dir_all(&paths.versions)?;
     if expected_hash.len() != 64 || !expected_hash.bytes().all(|c| c.is_ascii_hexdigit()) {
-        bail!("некорректный SHA-256 подписанной сборки");
+        bail!("invalid signed build SHA-256");
     }
     let tag = tag_for_build(expected_hash);
     let dir = paths.versions.join(&tag);
     let client_exe = dir.join(platform::CLIENT_NAME);
     let prepare_exe = dir.join(platform::PREPARE_NAME);
     if dir.join(".installed").is_file() && client_exe.is_file() && prepare_exe.is_file() {
-        println!("  сборка уже установлена: {tag}");
+        println!("  build already installed: {tag}");
         let resources = resources_for(&dir, "26.3");
         return Ok(Build {
             tag,
@@ -162,12 +162,12 @@ pub fn ensure_build(
             resources,
         });
     }
-    println!("  качаю {asset_name} с {}", platform::MIRROR);
+    println!("  downloading {asset_name} from {}", platform::MIRROR);
     let archive = paths.versions.join(format!(".{asset_name}.download"));
     let _ = fs::remove_file(&archive);
     let progress = |loaded: u64, total: u64| {
         print!(
-            "\r  загрузка: {} / {} МБ",
+            "\r  downloading: {} / {} MB",
             loaded / 1_048_576,
             (total / 1_048_576).max(2)
         );
@@ -183,11 +183,11 @@ pub fn ensure_build(
         Some(&progress),
     )?;
     println!();
-    println!("  распаковываю Horizon ...");
+    println!("  unpacking Horizon ...");
     let tmp = paths.versions.join(format!(".{tag}.unpacking"));
     archive::extract_tar_gz(&archive, &tmp)?;
     let top = find_dir_with(&tmp, platform::CLIENT_NAME, 3)
-        .with_context(|| format!("в архиве нет {}", platform::CLIENT_NAME))?;
+        .with_context(|| format!("{} is missing from the archive", platform::CLIENT_NAME))?;
     fs::write(top.join(".installed"), b"")?;
     if dir.exists() {
         fs::remove_dir_all(&dir)?;
@@ -195,7 +195,7 @@ pub fn ensure_build(
     fs::rename(&top, &dir)?;
     let _ = fs::remove_dir_all(&tmp);
     let _ = fs::remove_file(&archive);
-    println!("  установлена сборка {tag}");
+    println!("  installed build {tag}");
     let client = dir.join(platform::CLIENT_NAME);
     let prepare = dir.join(platform::PREPARE_NAME);
     let resources = resources_for(&dir, "26.3");
@@ -216,7 +216,7 @@ fn run_collect(exe: &Path, args: &[&str]) -> Result<(i32, String)> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .output()
-        .with_context(|| format!("не удалось запустить {}", exe.display()))?;
+        .with_context(|| format!("failed to start {}", exe.display()))?;
     Ok((
         output.status.code().unwrap_or(-1),
         String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -225,29 +225,29 @@ fn run_collect(exe: &Path, args: &[&str]) -> Result<(i32, String)> {
 pub fn prepare_info(prepare: &Path) -> Result<(String, u32)> {
     let (code, out) = run_collect(prepare, &["--launch-api"])?;
     if code != 0 {
-        bail!("horizon-prepare --launch-api завершился с кодом {code}");
+        bail!("horizon-prepare --launch-api exited with code {code}");
     }
     let json: Value = serde_json::from_str(&out)
-        .with_context(|| "horizon-prepare вернул неожиданный ответ --launch-api")?;
+        .with_context(|| "horizon-prepare returned an unexpected --launch-api response")?;
     let api = json["launch_api"].as_str().unwrap_or("");
     if !api.starts_with("0.1.") {
-        bail!("эта сборка Horizon говорит на Launch API {api}, а лаунчер знает 0.1.x");
+        bail!("this Horizon build uses Launch API {api}, but the launcher supports 0.1.x");
     }
     let minecraft = json["minecraft"]
         .as_str()
         .map(str::to_owned)
-        .context("horizon-prepare не назвал версию Minecraft")?;
+        .context("horizon-prepare did not report a Minecraft version")?;
     if minecraft.is_empty()
         || minecraft.len() > 64
         || !minecraft
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-' | b'+'))
     {
-        bail!("horizon-prepare вернул подозрительную версию Minecraft: {minecraft}");
+        bail!("horizon-prepare reported an invalid Minecraft version: {minecraft}");
     }
     let java_major = json["java_major"]
         .as_u64()
-        .context("horizon-prepare не назвал версию Java")? as u32;
+        .context("horizon-prepare did not report a Java version")? as u32;
     Ok((minecraft, java_major))
 }
 fn rules_allow(rules: Option<&Value>) -> bool {
@@ -301,15 +301,15 @@ pub fn install_minecraft_files(
 ) -> Result<Value> {
     let lock: Value = serde_json::from_slice(
         &fs::read(build.dir.join("research-lock.json"))
-            .with_context(|| "в сборке Horizon нет research-lock.json")?,
+            .with_context(|| "research-lock.json is missing from the Horizon build")?,
     )?;
     let pinned = &lock["minecraft"];
     if pinned["version"].as_str() != Some(version) {
-        bail!("сборка Horizon рассчитана на другую версию Minecraft");
+        bail!("this Horizon build targets a different Minecraft version");
     }
     let manifest_sha1 = pinned["manifest_sha1"]
         .as_str()
-        .context("в research-lock.json нет manifest_sha1")?;
+        .context("research-lock.json has no manifest_sha1")?;
     let version_dir = paths.minecraft.join("versions").join(version);
     let version_json = version_dir.join(format!("{version}.json"));
     let marker = paths.minecraft.join(format!("complete-{}.json", build.tag));
@@ -322,7 +322,7 @@ pub fn install_minecraft_files(
             if saved["version"].as_str() == Some(version)
                 && saved["tag"].as_str() == Some(build.tag.as_str())
             {
-                println!("  файлы Minecraft уже установлены и проверены");
+                println!("  Minecraft files are already installed and verified");
                 return Ok(serde_json::from_slice(&fs::read(&version_json)?)?);
             }
         }
@@ -358,17 +358,17 @@ pub fn install_minecraft_files(
         }
     }
     if let Some(err) = last_error {
-        bail!("не удалось получить version.json для {version}: {err}");
+        bail!("failed to fetch version.json for {version}: {err}");
     }
     let meta: Value = serde_json::from_slice(&fs::read(&version_json)?)?;
     if let Some(want) = pinned["client_sha1"].as_str() {
         if meta["downloads"]["client"]["sha1"].as_str() != Some(want) {
-            bail!("Mojang изменил client.jar — дождитесь новой сборки Horizon");
+            bail!("Mojang changed client.jar — wait for a new Horizon build");
         }
     }
     if let Some(want) = pinned["server_sha1"].as_str() {
         if meta["downloads"]["server"]["sha1"].as_str() != Some(want) {
-            bail!("Mojang изменил server.jar — дождитесь новой сборки Horizon");
+            bail!("Mojang changed server.jar — wait for a new Horizon build");
         }
     }
     let mut tasks = Vec::new();
@@ -401,13 +401,13 @@ pub fn install_minecraft_files(
     let index = &meta["assetIndex"];
     let index_id = index["id"]
         .as_str()
-        .context("у версии Minecraft нет assetIndex")?;
+        .context("the Minecraft version has no assetIndex")?;
     let index_path = paths
         .minecraft
         .join("assets")
         .join("indexes")
         .join(format!("{index_id}.json"));
-    let index_url = index["url"].as_str().context("у assetIndex нет URL")?;
+    let index_url = index["url"].as_str().context("assetIndex has no URL")?;
     net::download(
         client,
         index_url,
@@ -446,7 +446,7 @@ pub fn install_minecraft_files(
         );
     }
     println!(
-        "  файлов Minecraft: {} (проверка SHA-1 каждого)",
+        "  Minecraft files: {} (SHA-1 verified for each)",
         tasks.len()
     );
     net::download_all(client, tasks, 16, "Minecraft")?;
@@ -462,7 +462,7 @@ fn safe_join(root: &Path, rel: &str) -> Result<PathBuf> {
         match part {
             Component::Normal(name) => target.push(name),
             Component::CurDir => {}
-            _ => bail!("небезопасный путь в манифесте Java: {rel}"),
+            _ => bail!("unsafe path in the Java manifest: {rel}"),
         }
     }
     Ok(target)
@@ -476,7 +476,7 @@ pub fn ensure_java(
     if let (Some(component), Some(key)) = (component, platform::runtime_key()) {
         let dir = paths.horizon.join("runtime").join(component);
         if dir.join(".complete").is_file() && dir.join(platform::JAVA_REL).is_file() {
-            println!("  Java {major} уже установлена (Mojang runtime {component})");
+            println!("  Java {major} already installed (Mojang runtime {component})");
             return Ok(dir);
         }
         let index: Value = net::get_json(client, RUNTIME_INDEX)?;
@@ -486,10 +486,10 @@ pub fn ensure_java(
         if let Some(url) = maybe_url {
             match managed_runtime_from(client, &dir, &url) {
                 Ok(()) => {
-                    println!("  Java {major} установлена: Mojang runtime {component}");
+                    println!("  Java {major} installed: Mojang runtime {component}");
                     return Ok(dir);
                 }
-                Err(err) => println!("  Mojang runtime недоступен: {err}; пробуем JDK"),
+                Err(err) => println!("  Mojang runtime unavailable: {err}; trying JDK"),
             }
         }
     }
@@ -498,7 +498,7 @@ pub fn ensure_java(
         .join("java")
         .join(format!("microsoft-{major}"));
     if let Some(home) = find_java_home(&cache, 4) {
-        println!("  Java {major} уже установлена: {}", home.display());
+        println!("  Java {major} already installed: {}", home.display());
         return Ok(home);
     }
     let link = platform::jdk_url(major);
@@ -506,9 +506,9 @@ pub fn ensure_java(
     let sum = sidecar
         .split_whitespace()
         .next()
-        .context("в ответе Microsoft нет SHA-256")?;
+        .context("no SHA-256 in Microsoft's response")?;
     if sum.len() != 64 || !sum.bytes().all(|c| c.is_ascii_hexdigit()) {
-        bail!("в ответе Microsoft некорректный SHA-256");
+        bail!("invalid SHA-256 in Microsoft's response");
     }
     let archive_path = paths
         .horizon
@@ -526,7 +526,7 @@ pub fn ensure_java(
     )?;
     archive::extract_tar_gz(&archive_path, &cache)?;
     let _ = fs::remove_file(&archive_path);
-    find_java_home(&cache, 4).with_context(|| "в скачанной Java нет bin/java")
+    find_java_home(&cache, 4).with_context(|| "downloaded Java has no bin/java")
 }
 fn managed_runtime_from(client: &Client, dir: &Path, url: &str) -> Result<()> {
     let manifest: Value = net::get_json(client, url)?;
@@ -573,7 +573,7 @@ pub fn prepare_resources(
     resources: &Path,
 ) -> Result<()> {
     if resources_ready(prepare, resources) {
-        println!("  подготовленные ресурсы уже есть");
+        println!("  prepared resources are already available");
         return Ok(());
     }
     let mut child = Command::new(prepare)
@@ -592,11 +592,11 @@ pub fn prepare_resources(
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .with_context(|| "не удалось запустить horizon-prepare")?;
+        .with_context(|| "failed to start horizon-prepare")?;
     let stdout = child
         .stdout
         .take()
-        .context("нет stdout у horizon-prepare")?;
+        .context("no stdout from horizon-prepare")?;
     let mut last_error = None;
     let mut last_percent = None;
     for line in BufReader::new(stdout).lines().map_while(Result::ok) {
@@ -611,7 +611,7 @@ pub fn prepare_resources(
             if Some(percent) != last_percent {
                 last_percent = Some(percent);
                 let message = value["message"].as_str().unwrap_or("");
-                print!("\r  подготовка: {percent}% {message}");
+                print!("\r  preparing: {percent}% {message}");
                 let _ = std::io::stdout().flush();
             }
         }
@@ -620,8 +620,8 @@ pub fn prepare_resources(
     let status = child.wait()?;
     if !status.success() {
         bail!(
-            "horizon-prepare не справился: {}",
-            last_error.unwrap_or_else(|| format!("код {}", status.code().unwrap_or(-1)))
+            "horizon-prepare failed: {}",
+            last_error.unwrap_or_else(|| format!("code {}", status.code().unwrap_or(-1)))
         );
     }
     Ok(())
@@ -684,9 +684,9 @@ pub fn launch(
     .stdout(Stdio::piped())
     .stderr(Stdio::piped())
     .spawn()
-    .with_context(|| format!("не удалось запустить {}", build.client.display()))?;
-    let stdout = child.stdout.take().context("нет stdout у Horizon")?;
-    let stderr = child.stderr.take().context("нет stderr у Horizon")?;
+    .with_context(|| format!("failed to start {}", build.client.display()))?;
+    let stdout = child.stdout.take().context("no stdout from Horizon")?;
+    let stderr = child.stderr.take().context("no stderr from Horizon")?;
     let out_thread = std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             println!("[Horizon] {line}");
@@ -725,7 +725,7 @@ pub fn launch_detached(
     .stdout(Stdio::from(stdout))
     .stderr(Stdio::from(stderr))
     .spawn()
-    .with_context(|| format!("не удалось запустить {}", build.client.display()))?;
+    .with_context(|| format!("failed to start {}", build.client.display()))?;
     Ok(())
 }
 
@@ -766,11 +766,11 @@ pub fn launch_msa(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .with_context(|| format!("не удалось запустить {}", build.client.display()))?;
-    let stdin = child.stdin.take().context("нет stdin у Horizon")?;
+        .with_context(|| format!("failed to start {}", build.client.display()))?;
+    let stdin = child.stdin.take().context("no stdin from Horizon")?;
     write_session(stdin, session_json)?;
-    let stdout = child.stdout.take().context("нет stdout у Horizon")?;
-    let stderr = child.stderr.take().context("нет stderr у Horizon")?;
+    let stdout = child.stdout.take().context("no stdout from Horizon")?;
+    let stderr = child.stderr.take().context("no stderr from Horizon")?;
     let out_thread = std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             println!("[Horizon] {line}");
@@ -806,8 +806,8 @@ pub fn launch_msa_detached(
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr))
         .spawn()
-        .with_context(|| format!("не удалось запустить {}", build.client.display()))?;
-    let stdin = child.stdin.take().context("нет stdin у Horizon")?;
+        .with_context(|| format!("failed to start {}", build.client.display()))?;
+    let stdin = child.stdin.take().context("no stdin from Horizon")?;
     write_session(stdin, session_json)?;
     Ok(())
 }

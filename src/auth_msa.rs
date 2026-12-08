@@ -50,7 +50,7 @@ fn extract_code(input: &str) -> Result<String> {
             return Ok(value.into_owned());
         }
     }
-    bail!("в адресе нет параметра code")
+    bail!("no code parameter in the address")
 }
 
 fn request_token(client: &Client, extra: &[(&str, &str)]) -> Result<(String, Option<String>)> {
@@ -64,15 +64,15 @@ fn request_token(client: &Client, extra: &[(&str, &str)]) -> Result<(String, Opt
         .post(LIVE_TOKEN_URL)
         .form(&form)
         .send()
-        .with_context(|| "не удалось обратиться к Microsoft")?
+        .with_context(|| "failed to contact Microsoft")?
         .error_for_status()
-        .with_context(|| "Microsoft отклонил запрос токена")?;
+        .with_context(|| "Microsoft rejected the token request")?;
     let json: serde_json::Value = response
         .json()
-        .with_context(|| "Microsoft вернул некорректный ответ")?;
+        .with_context(|| "Microsoft returned an invalid response")?;
     let access = json["access_token"]
         .as_str()
-        .context("в ответе Microsoft нет access_token")?
+        .context("no access_token in Microsoft's response")?
         .to_owned();
     let refresh = json["refresh_token"].as_str().map(str::to_owned);
     Ok((access, refresh))
@@ -92,15 +92,15 @@ fn xbox_token(client: &Client, microsoft_token: &str) -> Result<(String, String)
         }))
         .send()?
         .error_for_status()
-        .with_context(|| "ошибка авторизации Xbox Live")?;
+        .with_context(|| "Xbox Live authentication failed")?;
     let json: serde_json::Value = response.json()?;
     let token = json["Token"]
         .as_str()
-        .context("в ответе Xbox Live нет Token")?
+        .context("no Token in Xbox Live's response")?
         .to_owned();
     let uhs = json["DisplayClaims"]["xui"][0]["uhs"]
         .as_str()
-        .context("в ответе Xbox Live нет uhs")?
+        .context("no uhs in Xbox Live's response")?
         .to_owned();
     Ok((token, uhs))
 }
@@ -118,12 +118,12 @@ fn xsts_token(client: &Client, xbl_token: &str) -> Result<String> {
         }))
         .send()?
         .error_for_status()
-        .with_context(|| "ошибка авторизации XSTS")?;
+        .with_context(|| "XSTS authentication failed")?;
     let json: serde_json::Value = response.json()?;
     json["Token"]
         .as_str()
         .map(str::to_owned)
-        .context("в ответе XSTS нет Token")
+        .context("no Token in XSTS response")
 }
 
 fn minecraft_token(client: &Client, xsts: &str, uhs: &str) -> Result<String> {
@@ -134,12 +134,12 @@ fn minecraft_token(client: &Client, xsts: &str, uhs: &str) -> Result<String> {
         }))
         .send()?
         .error_for_status()
-        .with_context(|| "ошибка входа в Minecraft Services")?;
+        .with_context(|| "Minecraft Services sign-in failed")?;
     let json: serde_json::Value = response.json()?;
     json["access_token"]
         .as_str()
         .map(str::to_owned)
-        .context("в ответе Minecraft нет access_token")
+        .context("no access_token in Minecraft's response")
 }
 
 fn profile(client: &Client, token: &str) -> Result<(String, String)> {
@@ -148,12 +148,12 @@ fn profile(client: &Client, token: &str) -> Result<(String, String)> {
         .bearer_auth(token)
         .send()?
         .error_for_status()
-        .with_context(|| "не удалось получить профиль Minecraft")?;
+        .with_context(|| "failed to get Minecraft profile")?;
     let json: serde_json::Value = response.json()?;
-    let uuid = json["id"].as_str().context("в профиле нет id")?.to_owned();
+    let uuid = json["id"].as_str().context("no id in profile")?.to_owned();
     let name = json["name"]
         .as_str()
-        .context("в профиле нет name")?
+        .context("no name in profile")?
         .to_owned();
     Ok((uuid, name))
 }
@@ -185,11 +185,11 @@ fn save_cache(path: &Path, refresh_token: &str) -> Result<()> {
 }
 
 fn login(client: &Client, cache_path: &Path) -> Result<Session> {
-    println!("Откройте в браузере:");
+    println!("Open this in your browser:");
     println!("{}", auth_url()?);
     println!();
     println!(
-        "После входа скопируйте адрес из строки браузера (он начнётся с {}?code=...) и вставьте сюда:",
+        "After signing in, copy the address from the browser bar (it starts with {}?code=...) and paste it here:",
         REDIRECT_URI
     );
     print!("> ");
@@ -197,9 +197,9 @@ fn login(client: &Client, cache_path: &Path) -> Result<Session> {
     let mut input = String::new();
     io::stdin()
         .read_line(&mut input)
-        .context("не удалось прочитать ввод")?;
+        .context("failed to read input")?;
     if input.trim().is_empty() {
-        bail!("адрес не введён");
+        bail!("no address entered");
     }
     let code = extract_code(&input)?;
     let (access, refresh) = request_token(
@@ -237,7 +237,7 @@ pub fn session(client: &Client, data_root: &Path) -> Result<Session> {
                             return Ok(session);
                         }
                     }
-                    Err(_) => println!("Токен истёк, вход заново."),
+                    Err(_) => println!("Token expired, signing in again."),
                 }
             }
         }

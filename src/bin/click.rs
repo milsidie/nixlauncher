@@ -43,13 +43,13 @@ fn load_config(path: &PathBuf) -> Result<Config> {
             fs::create_dir_all(parent)?;
         }
         fs::write(path, serde_json::to_string_pretty(&cfg)?)?;
-        println!("[настройки] создан {}", path.display());
+        println!("[config] created {}", path.display());
         return Ok(cfg);
     }
     let text = fs::read_to_string(path)
-        .with_context(|| format!("не удалось прочитать {}", path.display()))?;
+        .with_context(|| format!("failed to read {}", path.display()))?;
     serde_json::from_str(&text)
-        .with_context(|| format!("некорректный config.json: {}", path.display()))
+        .with_context(|| format!("invalid config.json: {}", path.display()))
 }
 fn resolve_skin(value: Option<String>, config: &Path) -> Option<PathBuf> {
     value.map(|raw| {
@@ -65,7 +65,7 @@ fn main() {
     platform::clear_console();
     if let Err(err) = real_main() {
         println!();
-        println!("[ОШИБКА] {err:#}");
+        println!("[ERROR] {err:#}");
         if let Ok(root) = platform::data_root() {
             let _ = fs::write(root.join("error.log"), format!("{err:#}\n"));
         }
@@ -77,11 +77,11 @@ fn real_main() -> Result<()> {
     let config = load_config(&path)?;
     let skin = resolve_skin(config.skin, &path);
     println!(
-        "[настройки] {} / {}",
+        "[config] {} / {}",
         config.nickname,
         skin.as_ref()
             .map(|p| p.display().to_string())
-            .unwrap_or_else(|| "без скина".into())
+            .unwrap_or_else(|| "no skin".into())
     );
     let options = pipeline::Options {
         nickname: config.nickname,

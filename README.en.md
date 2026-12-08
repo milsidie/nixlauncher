@@ -1,18 +1,33 @@
 # NixLauncher
 
-[Русская версия](README.md)
+[![CI](https://github.com/milsidie/nixlauncher/actions/workflows/ci.yml/badge.svg)](https://github.com/milsidie/nixlauncher/actions/workflows/ci.yml)
+[![Nightly](https://img.shields.io/github/v/release/milsidie/nixlauncher?include_prereleases&label=nightly)](https://github.com/milsidie/nixlauncher/releases)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
-A console-only launcher for **Minecraft 26.3 (Horizon, the Rust rewrite)** on **Linux / NixOS**, for x86_64 and aarch64. This is `CliLauncher` after a refactor: shared logic lives in a library, and everything OS-specific is isolated in `src/platform.rs` and `src/archive.rs`.
+** A console launcher for Minecraft 26.3 on Horizon — Linux / NixOS, offline and licensed accounts.**
 
-Code checks (`cargo check`, `cargo clippy -D warnings`, `cargo fmt --check`) run in CI; binaries are built by the `Release` workflow on `v*` tags.
+[English](README.en.md) · [Русский](README.md)
 
-## Three binaries
+---
+
+### ✨ Highlights
+
+- Verifies Horizon's release signature and downloads the build from the mirror when needed.
+- Fetches Mojang 26.3 files, Java, and prepares game resources.
+- Boots in about two seconds when everything is already installed.
+- Two ways to play: offline with a nickname and skin **or** with a licensed Microsoft account.
+- Slim skins and HD downscaling to 64×64 are supported.
+- CI checks every push; nightly builds are published as pre-releases.
+
+---
+
+## 📦 Three binaries
 
 | File | Purpose |
 |---|---|
-| `clilauncher` | CLI with flags (`--nickname`, `--skin`, `--check`, `--prepare-only`) |
-| `start-horizon` | Offline: reads `config.json`, downloads a build if needed, starts the game and exits |
-| `start-horizon-msa` | Licensed Minecraft: Microsoft sign-in in the terminal, session goes to Horizon via stdin |
+| `clilauncher` | CLI with flags: `--nickname`, `--skin`, `--check`, `--prepare-only` |
+| `start-horizon` | Offline: reads `config.json`, starts the game and exits |
+| `start-horizon-msa` | Licensed Minecraft: Microsoft sign-in, session goes to Horizon via stdin |
 
 ```bash
 # CLI
@@ -21,9 +36,14 @@ Code checks (`cargo check`, `cargo clippy -D warnings`, `cargo fmt --check`) run
 
 # No flags
 ./start-horizon
+
+# Licensed account
+./start-horizon-msa
 ```
 
-`config.json` sits next to the binary:
+### ⚙️ Configuration
+
+`config.json` next to the binary:
 
 ```json
 {
@@ -34,9 +54,7 @@ Code checks (`cargo check`, `cargo clippy -D warnings`, `cargo fmt --check`) run
 }
 ```
 
-Relative skin paths are resolved against the config directory; absolute paths work as-is. `NIXLAUNCHER_CONFIG` overrides the config path.
-
-`start-horizon-msa` uses `config-msa.json` (no nickname or skin needed — they come from the Microsoft profile):
+`config-msa.json` for the licensed variant:
 
 ```json
 {
@@ -46,9 +64,11 @@ Relative skin paths are resolved against the config directory; absolute paths wo
 }
 ```
 
-On first launch it prints a sign-in link, asks you to paste the address from the browser, and stores the refresh token in `$XDG_DATA_HOME/nixlauncher/msa.json` with `0600` permissions.
+Override config paths with `NIXLAUNCHER_CONFIG` and `NIXLAUNCHER_MSA_CONFIG`. On first MSA launch the launcher prints a sign-in link and stores the refresh token in `$XDG_DATA_HOME/nixlauncher/msa.json` with `0600` permissions.
 
-## NixOS
+---
+
+## ❄️ NixOS
 
 ```bash
 nix develop
@@ -61,54 +81,65 @@ Or in any Rust environment:
 cargo build --release
 cp target/release/clilauncher ./clilauncher
 cp target/release/start-horizon ./start-horizon
+cp target/release/start-horizon-msa ./start-horizon-msa
 ```
 
-`flake.nix` provides a `devShell` with `rustc`/`cargo` for `x86_64-linux` and `aarch64-linux`. All dependencies are pure Rust crates (rustls instead of OpenSSL). `flake.lock` and `Cargo.lock` are committed.
+`flake.nix` provides a `devShell` with `rustc`/`cargo` for `x86_64-linux` and `aarch64-linux`. `flake.lock` and `Cargo.lock` are committed.
 
-## Data locations
+---
+
+## 📁 Data locations
 
 ```
-$XDG_DATA_HOME/nixlauncher     # or ~/.local/share/nixlauncher
-  horizon/versions/<tag>/      # build: horizon-client, horizon-prepare
-  horizon/minecraft/           # 26.3.json, jar, libraries, assets
-  horizon/servers/26.3/server.jar
-  horizon/runtime/<component>/ # Java from Mojang
-  horizon/java/                # fallback JDK
-  skin/skin.png
-  game/                        # saves, options.txt, mods
-  run.log                      # game output in no-flags mode
-  error.log                    # errors when launched without a console
+$XDG_DATA_HOME/nixlauncher
+├── horizon/
+│   ├── versions/<tag>/       # horizon-client, horizon-prepare
+│   ├── minecraft/            # 26.3.json, jar, libraries, assets
+│   ├── servers/26.3/server.jar
+│   ├── runtime/<component>/ # Java from Mojang
+│   └── java/                 # fallback JDK
+├── skin/skin.png
+├── msa.json                  # refresh token (0600)
+├── game/                     # saves, options.txt, mods
+├── run.log                   # game output
+└── error.log                 # launch errors
 ```
 
-## How updates work
+---
 
-Every launch reads the signed `SHA256SUMS` and `SHA256SUMS.v2.sig` from `https://dl.playhorizon.dev/nightly/` and verifies them with Horizon's Ed25519 key. The signed list gives the SHA-256 of `horizon-linux-x86_64.tar.gz`; if that hash is not installed yet, the archive is downloaded, verified and unpacked. If everything is already in place, thousands of files are not re-hashed (marker `complete-<tag>.json`) and startup takes about two seconds.
+## 🔄 How updates work
 
-Then: `horizon-prepare --launch-api` → Mojang 26.3 files pinned in `research-lock.json` → Java 25 → `horizon-prepare --complete` → `horizon-client --name <nick>` plus `HORIZON_OFFLINE_SKIN` / `HORIZON_OFFLINE_SKIN_MODEL`.
+Each launch checks the signed `SHA256SUMS` from `dl.playhorizon.dev`. When the signed SHA-256 changes, the build is downloaded and unpacked. If everything is in place, files are not re-hashed (`complete-<tag>.json`).
 
-## Architectures
+Then: `horizon-prepare --launch-api` → Mojang files → Java 25 → `horizon-prepare --complete` → `horizon-client`.
 
-- `x86_64 / amd64 / x64`: official signed build `horizon-linux-x86_64.tar.gz`.
-- `aarch64 / arm64`: the code looks for `horizon-linux-aarch64.tar.gz` in the signed list. It is not published yet, so the launcher reports that clearly. Once Horizon publishes it, no code change is needed. Java on aarch64 comes from the fallback Microsoft JDK (`linux-aarch64`).
+For another dated release: `NIXLAUNCHER_HORIZON_TAG`.
 
-A different dated release can be selected with `NIXLAUNCHER_HORIZON_TAG` (the signature is still verified).
+---
 
-## CI / Release
+## 🏗️ Architectures and releases
 
-- `.github/workflows/ci.yml` — fmt, check, clippy and `nix develop --command cargo check` on push/PR; on pushes to `main` it also publishes a `nightly` pre-release.
-- `.github/workflows/release.yml` — x86_64 and aarch64 builds, uploads `.tar.gz` archives to a GitHub Release on `v*` tags.
+- `x86_64 / amd64 / x64` — signed build `horizon-linux-x86_64.tar.gz`.
+- `aarch64 / arm64` — waits for `horizon-linux-aarch64.tar.gz`; until then the launcher says so clearly.
 
-## Layout
+Every release ships two archives: `nixlauncher-offline-*` and `nixlauncher-msa-*` — for `main` (nightly) and for `v*` tags.
+
+---
+
+## 🧩 Layout
 
 ```
 src/
-  lib.rs         # public modules
-  platform.rs    # OS, architecture, XDG paths, binary names
-  archive.rs     # safe tar.gz extraction + executable permissions
-  net.rs         # SHA-1/SHA-256 verified downloads, retries, thread pool
-  skin.rs        # PNG validation, HD downscale, slim/classic detection
-  horizon.rs     # mirror, signature, Mojang, Java, prepare, launch
-  pipeline.rs    # shared flow for both binaries
-  bin/cli.rs     # flag-based version
-  bin/click.rs   # no-flags version
+├── lib.rs
+├── platform.rs    # OS, architecture, XDG paths
+├── archive.rs     # tar.gz + executable permissions
+├── net.rs         # SHA-1/SHA-256 verified downloads
+├── skin.rs        # PNG, HD downscale, slim/classic
+├── auth_msa.rs    # Microsoft → Xbox → XSTS → Minecraft
+├── horizon.rs     # mirror, signature, prepare, launch
+├── pipeline.rs    # shared flow
+└── bin/
+    ├── cli.rs
+    ├── click.rs
+    └── click_msa.rs
 ```

@@ -12,7 +12,7 @@ pub fn game_asset_name() -> Result<&'static str> {
     match ARCH {
         "x86_64" => Ok("horizon-linux-x86_64.tar.gz"),
         "aarch64" => Ok("horizon-linux-aarch64.tar.gz"),
-        other => bail!("Horizon не собирается под архитектуру {other}"),
+        other => bail!("Horizon is not built for architecture {other}"),
     }
 }
 pub const SIGNED_SUMS_URL: &str = "https://dl.playhorizon.dev/nightly/SHA256SUMS";
@@ -48,7 +48,7 @@ pub fn data_root() -> Result<PathBuf> {
         .or_else(|| {
             std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local").join("share"))
         })
-        .ok_or_else(|| anyhow::anyhow!("не заданы XDG_DATA_HOME и HOME"))?;
+        .ok_or_else(|| anyhow::anyhow!("XDG_DATA_HOME and HOME are not set"))?;
     Ok(base.join("nixlauncher"))
 }
 pub fn clear_console() {

@@ -25,18 +25,18 @@ pub fn get_bytes(client: &Client, url: &str) -> Result<Vec<u8>> {
     let response = client
         .get(url)
         .send()
-        .with_context(|| format!("не удалось получить {url}"))?
+        .with_context(|| format!("failed to fetch {url}"))?
         .error_for_status()
-        .with_context(|| format!("сервер вернул ошибку для {url}"))?;
+        .with_context(|| format!("server returned an error for {url}"))?;
     Ok(response.bytes()?.to_vec())
 }
 pub fn get_text(client: &Client, url: &str) -> Result<String> {
     let bytes = get_bytes(client, url)?;
-    String::from_utf8(bytes).with_context(|| format!("некорректный текст по адресу {url}"))
+    String::from_utf8(bytes).with_context(|| format!("invalid text at {url}"))
 }
 pub fn get_json<T: DeserializeOwned>(client: &Client, url: &str) -> Result<T> {
     let bytes = get_bytes(client, url)?;
-    serde_json::from_slice(&bytes).with_context(|| format!("некорректный JSON по адресу {url}"))
+    serde_json::from_slice(&bytes).with_context(|| format!("invalid JSON at {url}"))
 }
 #[derive(Clone, Copy)]
 pub enum Expected<'a> {
@@ -47,7 +47,7 @@ pub enum Expected<'a> {
 impl<'a> Expected<'a> {
     fn label(&self) -> &'static str {
         match self {
-            Expected::None => "нет",
+            Expected::None => "none",
             Expected::Sha1(_) => "SHA-1",
             Expected::Sha256(_) => "SHA-256",
         }
@@ -100,7 +100,7 @@ pub fn download(
     }
     if let Some(parent) = dest.parent() {
         fs::create_dir_all(parent)
-            .with_context(|| format!("не удалось создать папку {}", parent.display()))?;
+            .with_context(|| format!("failed to create directory {}", parent.display()))?;
     }
     let part = dest.with_file_name(format!(
         "{}.part-{}",
@@ -112,7 +112,7 @@ pub fn download(
         match download_once(client, url, &part, expected, max_bytes, on_progress) {
             Ok(()) => {
                 fs::rename(&part, dest)
-                    .with_context(|| format!("не удалось сохранить {}", dest.display()))?;
+                    .with_context(|| format!("failed to save {}", dest.display()))?;
                 return Ok(true);
             }
             Err(err) => {
@@ -124,7 +124,7 @@ pub fn download(
             }
         }
     }
-    Err(last_error.unwrap_or_else(|| anyhow!("не удалось скачать {url}")))
+    Err(last_error.unwrap_or_else(|| anyhow!("failed to download {url}")))
 }
 fn download_once(
     client: &Client,
@@ -137,11 +137,11 @@ fn download_once(
     let mut response = client
         .get(url)
         .send()
-        .with_context(|| format!("нет соединения с {url}"))?
+        .with_context(|| format!("no connection to {url}"))?
         .error_for_status()
-        .with_context(|| format!("{url} вернул ошибку"))?;
+        .with_context(|| format!("{url} returned an error"))?;
     if response.url().scheme() != "https" {
-        bail!("загрузка ушла с https на незащищённый адрес");
+        bail!("download redirected from HTTPS to an insecure address");
     }
     let total = response
         .headers()
@@ -150,7 +150,7 @@ fn download_once(
         .and_then(|s| s.parse::<u64>().ok())
         .unwrap_or(0);
     if total > max_bytes {
-        bail!("файл слишком большой ({total} байт)");
+        bail!("file is too large ({total} bytes)");
     }
     let mut file = File::create(part)?;
     let mut sha1 = Sha1::new();
@@ -165,7 +165,7 @@ fn download_once(
         }
         loaded += n as u64;
         if loaded > max_bytes {
-            bail!("файл слишком большой");
+            bail!("file is too large");
         }
         sha1.update(&buf[..n]);
         sha256.update(&buf[..n]);
@@ -185,7 +185,7 @@ fn download_once(
         Expected::Sha256(want) => hex::encode(sha256.finalize()) == want.to_ascii_lowercase(),
     };
     if !digest_ok {
-        bail!("контрольная сумма {} не совпала", expected.label());
+        bail!("checksum {} did not match", expected.label());
     }
     if let Some(report) = on_progress {
         report(loaded, total.max(loaded));
@@ -240,7 +240,7 @@ pub fn download_all(
                 }
                 let n = done.fetch_add(1, Ordering::Relaxed) + 1;
                 if n.is_multiple_of(50) || n == total {
-                    println!("  [{label}] {n}/{total} файлов");
+                    println!("  [{label}] {n}/{total} files");
                 }
             });
         }
@@ -250,7 +250,7 @@ pub fn download_all(
         Ok(())
     } else {
         bail!(
-            "{} файлов не удалось скачать:\n{}",
+            "{} files failed to download:\n{}",
             errors.len(),
             errors
                 .iter()

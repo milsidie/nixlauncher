@@ -5,7 +5,7 @@ use std::path::PathBuf;
 #[command(
     name = "clilauncher",
     version = "0.2.0",
-    about = "Консольный лаунчер Minecraft 26.3 (Horizon, Linux)"
+    about = "Console launcher for Minecraft 26.3 (Horizon, Linux)"
 )]
 struct Cli {
     #[arg(long, value_name = "NICK")]
@@ -39,7 +39,7 @@ fn main() {
     };
     if let Err(err) = pipeline::run(&options) {
         println!();
-        println!("[ОШИБКА] {err:#}");
+        println!("[ERROR] {err:#}");
         std::process::exit(1);
     }
 }

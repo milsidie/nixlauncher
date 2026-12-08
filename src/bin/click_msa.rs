@@ -37,9 +37,9 @@ fn config_path() -> Result<PathBuf> {
 fn load_config(path: &PathBuf) -> Result<Config> {
     if path.is_file() {
         let text = fs::read_to_string(path)
-            .with_context(|| format!("не удалось прочитать {}", path.display()))?;
+            .with_context(|| format!("failed to read {}", path.display()))?;
         return serde_json::from_str(&text)
-            .with_context(|| format!("некорректный config-msa.json: {}", path.display()));
+            .with_context(|| format!("invalid config-msa.json: {}", path.display()));
     }
     let cfg = Config {
         nickname: String::new(),
@@ -50,7 +50,7 @@ fn load_config(path: &PathBuf) -> Result<Config> {
         fs::create_dir_all(parent)?;
     }
     fs::write(path, serde_json::to_string_pretty(&cfg)?)?;
-    println!("[настройки] создан {}", path.display());
+    println!("[config] created {}", path.display());
     Ok(cfg)
 }
 
@@ -58,7 +58,7 @@ fn main() {
     platform::clear_console();
     if let Err(err) = real_main() {
         println!();
-        println!("[ОШИБКА] {err:#}");
+        println!("[ERROR] {err:#}");
         if let Ok(root) = platform::data_root() {
             let _ = fs::write(root.join("error.log"), format!("{err:#}\n"));
         }
