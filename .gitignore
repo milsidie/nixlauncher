@@ -1,1 +1,7 @@
 /target/
+/config.ini
+/config-msa.ini
+/msa.json
+/skin/
+/run.log
+/error.log

@@ -1,0 +1,5 @@
+[nixlauncher]
+nickname = <your_nickname>
+skin = <path/to/skin.png>
+width = 854
+height = 480

@@ -26,13 +26,13 @@
 | Файл | Что делает |
 |---|---|
 | `clilauncher` | CLI с ключами: `--nickname`, `--skin`, `--check`, `--prepare-only` |
-| `start-horizon` | Офлайн: читает `config.json`, запускает игру и закрывается |
+| `start-horizon` | Офлайн: читает `config.ini`, запускает игру и закрывается |
 | `start-horizon-msa` | Лицензионный Minecraft: вход через Microsoft, сессия уходит в Horizon через stdin |
 
 ```bash
 # CLI
-./clilauncher --nickname milsidie --skin ./companion.png
-./clilauncher --nickname milsidie --skin ./companion.png --check
+./clilauncher --nickname <nickname> --skin <path/to/skin.png>
+./clilauncher --nickname <nickname> --skin <path/to/skin.png> --check
 
 # Без ключей
 ./start-horizon
@@ -43,25 +43,22 @@
 
 ### ⚙️ Настройки
 
-`config.json` рядом с бинарником:
+`config.ini` рядом с бинарником:
 
-```json
-{
-  "nickname": "milsidie",
-  "skin": "companion.png",
-  "width": 854,
-  "height": 480
-}
+```ini
+[nixlauncher]
+nickname = <your_nickname>
+skin = <path/to/skin.png>
+width = 854
+height = 480
 ```
 
-`config-msa.json` для лицензионного варианта:
+`config-msa.ini` для лицензионного варианта:
 
-```json
-{
-  "nickname": "",
-  "width": 854,
-  "height": 480
-}
+```ini
+[nixlauncher]
+width = 854
+height = 480
 ```
 
 Пути к конфигам можно переопределить: `NIXLAUNCHER_CONFIG` и `NIXLAUNCHER_MSA_CONFIG`. При первом MSA-запуске лаунчер покажет ссылку для входа и сохранит refresh-токен в `$XDG_DATA_HOME/nixlauncher/msa.json` с правами `0600`.

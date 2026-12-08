@@ -70,9 +70,9 @@ jobs:
         run: |
           mkdir -p dist-offline dist-msa
           cp target/release/clilauncher target/release/start-horizon \
-             config.json companion.png README.md README.en.md dist-offline/
+             config.ini.example README.md README.en.md dist-offline/
           cp target/release/clilauncher target/release/start-horizon-msa \
-             config-msa.json README.md README.en.md dist-msa/
+             config-msa.ini.example README.md README.en.md dist-msa/
           tar -czf nixlauncher-offline-nightly-linux-x86_64.tar.gz -C dist-offline .
           tar -czf nixlauncher-msa-nightly-linux-x86_64.tar.gz -C dist-msa .
       - name: Move nightly tag

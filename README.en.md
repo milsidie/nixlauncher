@@ -26,13 +26,13 @@
 | File | Purpose |
 |---|---|
 | `clilauncher` | CLI with flags: `--nickname`, `--skin`, `--check`, `--prepare-only` |
-| `start-horizon` | Offline: reads `config.json`, starts the game and exits |
+| `start-horizon` | Offline: reads `config.ini`, starts the game and exits |
 | `start-horizon-msa` | Licensed Minecraft: Microsoft sign-in, session goes to Horizon via stdin |
 
 ```bash
 # CLI
-./clilauncher --nickname milsidie --skin ./companion.png
-./clilauncher --nickname milsidie --skin ./companion.png --check
+./clilauncher --nickname <nickname> --skin <path/to/skin.png>
+./clilauncher --nickname <nickname> --skin <path/to/skin.png> --check
 
 # No flags
 ./start-horizon
@@ -43,25 +43,22 @@
 
 ### ⚙️ Configuration
 
-`config.json` next to the binary:
+`config.ini` next to the binary:
 
-```json
-{
-  "nickname": "milsidie",
-  "skin": "companion.png",
-  "width": 854,
-  "height": 480
-}
+```ini
+[nixlauncher]
+nickname = <your_nickname>
+skin = <path/to/skin.png>
+width = 854
+height = 480
 ```
 
-`config-msa.json` for the licensed variant:
+`config-msa.ini` for the licensed variant:
 
-```json
-{
-  "nickname": "",
-  "width": 854,
-  "height": 480
-}
+```ini
+[nixlauncher]
+width = 854
+height = 480
 ```
 
 Override config paths with `NIXLAUNCHER_CONFIG` and `NIXLAUNCHER_MSA_CONFIG`. On first MSA launch the launcher prints a sign-in link and stores the refresh token in `$XDG_DATA_HOME/nixlauncher/msa.json` with `0600` permissions.
