@@ -75,18 +75,17 @@ jobs:
              config-msa.ini.example README.md README.en.md dist-msa/
           tar -czf nixlauncher-offline-nightly-linux-x86_64.tar.gz -C dist-offline .
           tar -czf nixlauncher-msa-nightly-linux-x86_64.tar.gz -C dist-msa .
-      - name: Move nightly tag
-        run: |
-          git tag -f nightly
-          git push -f origin nightly
-      - name: Upload to nightly release
+      - name: Upload nightly release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: nightly
+          tag_name: nightly-${{ github.run_id }}
           target_commitish: ${{ github.sha }}
-          prerelease: true
-          name: Nightly
-          body: Continuous build from main (${{ github.sha }})
+          prerelease: false
+          make_latest: false
+          name: Nightly ${{ github.run_number }}
+          body: |
+            Commit: ${{ github.sha }}
+            Build: ${{ github.run_id }}
           files: |
             nixlauncher-offline-nightly-linux-x86_64.tar.gz
             nixlauncher-msa-nightly-linux-x86_64.tar.gz

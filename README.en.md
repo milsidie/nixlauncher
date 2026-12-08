@@ -17,7 +17,7 @@
 - Boots in about two seconds when everything is already installed.
 - Two ways to play: offline with a nickname and skin **or** with a licensed Microsoft account.
 - Slim skins and HD downscaling to 64×64 are supported.
-- CI checks every push; nightly builds are published as pre-releases.
+- CI checks every push; each build creates its own nightly release.
 
 ---
 
@@ -119,7 +119,7 @@ For another dated release: `NIXLAUNCHER_HORIZON_TAG`.
 - `x86_64 / amd64 / x64` — signed build `horizon-linux-x86_64.tar.gz`.
 - `aarch64 / arm64` — waits for `horizon-linux-aarch64.tar.gz`; until then the launcher says so clearly.
 
-Every release ships two archives: `nixlauncher-offline-*` and `nixlauncher-msa-*` — for `main` (nightly) and for `v*` tags.
+Every push to `main` creates a new regular release tagged `nightly-<run_id>` (not a pre-release) with two archives: `nixlauncher-offline-*` and `nixlauncher-msa-*`. `v*` tags produce separate releases.
 
 ---
 
