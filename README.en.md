@@ -82,7 +82,7 @@ A different dated release can be selected with `NIXLAUNCHER_HORIZON_TAG` (the si
 
 ## CI / Release
 
-- `.github/workflows/ci.yml` — fmt, check, clippy and `nix develop --command cargo check` on push/PR.
+- `.github/workflows/ci.yml` — fmt, check, clippy and `nix develop --command cargo check` on push/PR; on pushes to `main` it also publishes a `nightly` pre-release.
 - `.github/workflows/release.yml` — x86_64 and aarch64 builds, uploads `.tar.gz` archives to a GitHub Release on `v*` tags.
 
 ## Layout

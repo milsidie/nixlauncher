@@ -43,4 +43,45 @@ jobs:
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
-      - run: nix develop --command cargo check --all-targets
+      - name: Copy source without .git for Nix
+        run: |
+          mkdir -p /tmp/nixlauncher-src
+          tar --exclude=.git -cf - . | tar -xf - -C /tmp/nixlauncher-src
+      - name: Check with Nix
+        working-directory: /tmp/nixlauncher-src
+        run: nix develop --command cargo check --all-targets
+
+  nightly:
+    name: nightly release
+    needs: rust
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release --locked --bins
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp target/release/clilauncher target/release/start-horizon \
+             config.json companion.png README.md README.en.md dist/
+          tar -czf nixlauncher-nightly-linux-x86_64.tar.gz -C dist .
+      - name: Move nightly tag
+        run: |
+          git tag -f nightly
+          git push -f origin nightly
+      - name: Upload to nightly release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          name: Nightly
+          body: Continuous build from main (${{ github.sha }})
+          files: nixlauncher-nightly-linux-x86_64.tar.gz

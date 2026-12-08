@@ -82,7 +82,7 @@ $XDG_DATA_HOME/nixlauncher     # или ~/.local/share/nixlauncher
 
 ## CI / Release
 
-- `.github/workflows/ci.yml` — fmt, check, clippy и `nix develop --command cargo check` при пуше/PR.
+- `.github/workflows/ci.yml` — fmt, check, clippy и `nix develop --command cargo check` при пуше/PR; при пуше в `main` ещё публикует `nightly` pre-release.
 - `.github/workflows/release.yml` — сборка под x86_64 и aarch64 и загрузка `.tar.gz` в Release при теге `v*`.
 
 ## Структура
