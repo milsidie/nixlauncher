@@ -35,6 +35,7 @@ fn main() {
         check: cli.check,
         prepare_only: cli.prepare_only,
         detached: false,
+        msa_session: None,
     };
     if let Err(err) = pipeline::run(&options) {
         println!();

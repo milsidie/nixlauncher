@@ -1,4 +1,4 @@
-use crate::{horizon, net, platform, skin};
+use crate::{auth_msa, horizon, net, platform, skin};
 use anyhow::{bail, Result};
 use std::path::{Path, PathBuf};
 #[derive(Clone, Debug)]
@@ -11,12 +11,21 @@ pub struct Options {
     pub check: bool,
     pub prepare_only: bool,
     pub detached: bool,
+    pub msa_session: Option<auth_msa::Session>,
 }
 fn print_header(options: &Options) {
     println!("============================================================");
     println!("  NixLauncher — Minecraft 26.3 через Horizon (Rust, Linux)");
     println!("============================================================");
-    println!("  Ник    : {}", options.nickname);
+    println!(
+        "  Ник    : {} ({})",
+        options.nickname,
+        if options.msa_session.is_some() {
+            "лицензионный"
+        } else {
+            "офлайн"
+        }
+    );
     println!(
         "  Скин   : {}",
         options
@@ -41,7 +50,9 @@ fn print_header(options: &Options) {
 }
 pub fn run(options: &Options) -> Result<()> {
     print_header(options);
-    validate_nickname(&options.nickname)?;
+    if options.msa_session.is_none() {
+        validate_nickname(&options.nickname)?;
+    }
     let width = options.width.clamp(320, 7680);
     let height = options.height.clamp(240, 4320);
     let paths = horizon::Paths::new(platform::data_root()?);
@@ -108,7 +119,10 @@ pub fn run(options: &Options) -> Result<()> {
     )?;
     println!("[5/6] Устанавливаю скин ...");
     let skin_dest = paths.root.join("skin").join("skin.png");
-    let (skin_file, skin_model) = if let Some(file) = &options.skin {
+    let (skin_file, skin_model) = if options.msa_session.is_some() {
+        println!("      скин и плащ приходят от Mojang");
+        (None, None)
+    } else if let Some(file) = &options.skin {
         let result = skin::prepare(file, &skin_dest)?;
         println!(
             "      {}×{}, модель {}, файл: {}",
@@ -134,6 +148,39 @@ pub fn run(options: &Options) -> Result<()> {
         .game_dir
         .as_deref()
         .unwrap_or_else(|| Path::new(&paths.game));
+    let session_json = options.msa_session.as_ref().map(|session| {
+        serde_json::json!({
+            "name": session.name,
+            "uuid": session.uuid,
+            "access_token": session.access_token,
+            "user_type": "msa",
+        })
+        .to_string()
+    });
+
+    if let Some(json) = &session_json {
+        if options.detached {
+            let log = paths.root.join("run.log");
+            horizon::launch_msa_detached(&build, game_dir, json, width, height, &log)?;
+            println!("[6/6] Лицензионный аккаунт: игра запущена, лаунчер завершается.");
+            println!("      журнал игры: {}", log.display());
+            return Ok(());
+        }
+        println!(
+            "[6/6] Запускаю {} с лицензионным аккаунтом ({}) ...",
+            platform::CLIENT_NAME,
+            options.nickname
+        );
+        let code = horizon::launch_msa(&build, game_dir, json, width, height)?;
+        println!();
+        if code == 0 {
+            println!("[ГОТОВО] Horizon закрылся нормально.");
+        } else {
+            println!("[ГОТОВО] Horizon завершился с кодом {code}.");
+        }
+        return Ok(());
+    }
+
     if options.detached {
         let log = paths.root.join("run.log");
         horizon::launch_detached(

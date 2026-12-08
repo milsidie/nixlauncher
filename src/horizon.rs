@@ -728,3 +728,86 @@ pub fn launch_detached(
     .with_context(|| format!("не удалось запустить {}", build.client.display()))?;
     Ok(())
 }
+
+fn msa_command(build: &Build, game_dir: &Path, width: u32, height: u32) -> Command {
+    let mut command = Command::new(&build.client);
+    command
+        .arg("--resources")
+        .arg(&build.resources)
+        .arg("--game-dir")
+        .arg(game_dir)
+        .arg("--home")
+        .arg(game_dir)
+        .arg("--width")
+        .arg(width.to_string())
+        .arg("--height")
+        .arg(height.to_string())
+        .arg("--session-stdin")
+        .current_dir(&build.dir);
+    command
+}
+
+fn write_session(mut stdin: std::process::ChildStdin, session_json: &str) -> Result<()> {
+    stdin.write_all(session_json.as_bytes())?;
+    stdin.flush()?;
+    Ok(())
+}
+
+pub fn launch_msa(
+    build: &Build,
+    game_dir: &Path,
+    session_json: &str,
+    width: u32,
+    height: u32,
+) -> Result<i32> {
+    fs::create_dir_all(game_dir)?;
+    let mut child = msa_command(build, game_dir, width, height)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .with_context(|| format!("не удалось запустить {}", build.client.display()))?;
+    let stdin = child.stdin.take().context("нет stdin у Horizon")?;
+    write_session(stdin, session_json)?;
+    let stdout = child.stdout.take().context("нет stdout у Horizon")?;
+    let stderr = child.stderr.take().context("нет stderr у Horizon")?;
+    let out_thread = std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            println!("[Horizon] {line}");
+        }
+    });
+    let err_thread = std::thread::spawn(move || {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            println!("[Horizon] {line}");
+        }
+    });
+    let status = child.wait()?;
+    let _ = out_thread.join();
+    let _ = err_thread.join();
+    Ok(status.code().unwrap_or(-1))
+}
+
+pub fn launch_msa_detached(
+    build: &Build,
+    game_dir: &Path,
+    session_json: &str,
+    width: u32,
+    height: u32,
+    log: &Path,
+) -> Result<()> {
+    fs::create_dir_all(game_dir)?;
+    if let Some(parent) = log.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let stdout = File::create(log)?;
+    let stderr = stdout.try_clone()?;
+    let mut child = msa_command(build, game_dir, width, height)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::from(stdout))
+        .stderr(Stdio::from(stderr))
+        .spawn()
+        .with_context(|| format!("не удалось запустить {}", build.client.display()))?;
+    let stdin = child.stdin.take().context("нет stdin у Horizon")?;
+    write_session(stdin, session_json)?;
+    Ok(())
+}

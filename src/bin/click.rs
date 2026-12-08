@@ -92,6 +92,7 @@ fn real_main() -> Result<()> {
         check: false,
         prepare_only: false,
         detached: true,
+        msa_session: None,
     };
     pipeline::run(&options)
 }

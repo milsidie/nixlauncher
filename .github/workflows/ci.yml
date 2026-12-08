@@ -68,10 +68,13 @@ jobs:
         run: cargo build --release --locked --bins
       - name: Package
         run: |
-          mkdir -p dist
+          mkdir -p dist-offline dist-msa
           cp target/release/clilauncher target/release/start-horizon \
-             config.json companion.png README.md README.en.md dist/
-          tar -czf nixlauncher-nightly-linux-x86_64.tar.gz -C dist .
+             config.json companion.png README.md README.en.md dist-offline/
+          cp target/release/clilauncher target/release/start-horizon-msa \
+             config-msa.json README.md README.en.md dist-msa/
+          tar -czf nixlauncher-offline-nightly-linux-x86_64.tar.gz -C dist-offline .
+          tar -czf nixlauncher-msa-nightly-linux-x86_64.tar.gz -C dist-msa .
       - name: Move nightly tag
         run: |
           git tag -f nightly
@@ -84,4 +87,6 @@ jobs:
           prerelease: true
           name: Nightly
           body: Continuous build from main (${{ github.sha }})
-          files: nixlauncher-nightly-linux-x86_64.tar.gz
+          files: |
+            nixlauncher-offline-nightly-linux-x86_64.tar.gz
+            nixlauncher-msa-nightly-linux-x86_64.tar.gz

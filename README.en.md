@@ -6,12 +6,13 @@ A console-only launcher for **Minecraft 26.3 (Horizon, the Rust rewrite)** on **
 
 Code checks (`cargo check`, `cargo clippy -D warnings`, `cargo fmt --check`) run in CI; binaries are built by the `Release` workflow on `v*` tags.
 
-## Two binaries
+## Three binaries
 
 | File | Purpose |
 |---|---|
 | `clilauncher` | CLI with flags (`--nickname`, `--skin`, `--check`, `--prepare-only`) |
-| `start-horizon` | No arguments: reads `config.json`, downloads a new build if needed, starts the game as a detached process and exits |
+| `start-horizon` | Offline: reads `config.json`, downloads a build if needed, starts the game and exits |
+| `start-horizon-msa` | Licensed Minecraft: Microsoft sign-in in the terminal, session goes to Horizon via stdin |
 
 ```bash
 # CLI
@@ -34,6 +35,18 @@ Code checks (`cargo check`, `cargo clippy -D warnings`, `cargo fmt --check`) run
 ```
 
 Relative skin paths are resolved against the config directory; absolute paths work as-is. `NIXLAUNCHER_CONFIG` overrides the config path.
+
+`start-horizon-msa` uses `config-msa.json` (no nickname or skin needed — they come from the Microsoft profile):
+
+```json
+{
+  "nickname": "",
+  "width": 854,
+  "height": 480
+}
+```
+
+On first launch it prints a sign-in link, asks you to paste the address from the browser, and stores the refresh token in `$XDG_DATA_HOME/nixlauncher/msa.json` with `0600` permissions.
 
 ## NixOS
 

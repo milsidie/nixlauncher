@@ -1,4 +1,5 @@
 pub mod archive;
+pub mod auth_msa;
 pub mod horizon;
 pub mod net;
 pub mod pipeline;

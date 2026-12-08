@@ -48,7 +48,6 @@ pub fn data_root() -> Result<PathBuf> {
         .or_else(|| {
             std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local").join("share"))
         })
-        .or_else(|| std::env::var_os("APPDATA").map(PathBuf::from))
         .ok_or_else(|| anyhow::anyhow!("не заданы XDG_DATA_HOME и HOME"))?;
     Ok(base.join("nixlauncher"))
 }
