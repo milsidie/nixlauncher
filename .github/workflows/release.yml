@@ -22,7 +22,9 @@ jobs:
             arch: aarch64
             use_cross: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -46,7 +48,7 @@ jobs:
           mkdir -p dist
           cp target/${{ matrix.target }}/release/clilauncher \
              target/${{ matrix.target }}/release/start-horizon \
-             config.json companion.png README.md dist/
+             config.json companion.png README.md README.en.md dist/
           tar -czf nixlauncher-${{ github.ref_name }}-linux-${{ matrix.arch }}.tar.gz -C dist .
       - name: Upload to release
         uses: softprops/action-gh-release@v2

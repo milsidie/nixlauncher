@@ -1,15 +1,17 @@
 # NixLauncher
 
-Консольный лаунчер **Minecraft 26.3 (Horizon, Rust rewrite)** для **Linux / NixOS**, x86_64 и aarch64. Версия `CliLauncher` после рефакторинга: общая логика вынесена в библиотеку, всё зависящее от ОС — в `src/platform.rs` и `src/archive.rs`.
+[English version](README.en.md)
 
-Сборка и тест **не выполнялись** — файлы подготовлены для упаковки/архива.
+Консольный лаунчер **Minecraft 26.3 (Horizon, Rust rewrite)** для **Linux / NixOS**, x86_64 и aarch64. Это `CliLauncher` после рефакторинга: общая логика вынесена в библиотеку, всё зависящее от ОС — в `src/platform.rs` и `src/archive.rs`.
+
+Проверки кода (`cargo check`, `cargo clippy -D warnings`, `cargo fmt --check`) проходят в CI; бинарники собираются workflow'ом `Release` по тегу `v*`.
 
 ## Два бинарника
 
 | Файл | Что делает |
 |---|---|
 | `clilauncher` | CLI с ключами (`--nickname`, `--skin`, `--check`, `--prepare-only`) |
-| `start-horizon` | Запускается без аргументов: читает `config.json`, при необходимости качает новую версию, запускает игру отдельным процессом и закрывается |
+| `start-horizon` | Без аргументов: читает `config.json`, при необходимости качает новую версию, запускает игру отдельным процессом и закрывается |
 
 ```bash
 # CLI
@@ -31,18 +33,16 @@
 }
 ```
 
-Относительный путь к скину решается относительно папки конфига. Абсолютный путь тоже работает. Путь к конфигу можно задать переменной `NIXLAUNCHER_CONFIG`.
+Относительный путь к скину решается относительно папки конфига, абсолютный — как есть. Путь к конфигу можно задать переменной `NIXLAUNCHER_CONFIG`.
 
 ## NixOS
-
-Вариант 1 — через flake:
 
 ```bash
 nix develop
 ./build.sh
 ```
 
-Вариант 2 — просто в среде с Rust:
+Либо в любом окружении с Rust:
 
 ```bash
 cargo build --release
@@ -50,7 +50,7 @@ cp target/release/clilauncher ./clilauncher
 cp target/release/start-horizon ./start-horizon
 ```
 
-`flake.nix` содержит `devShell` с `rustc`/`cargo` для `x86_64-linux` и `aarch64-linux`. Зависимости чистые Rust-краты (rustls вместо OpenSSL), системных библиотек почти не нужно. `Cargo.lock` скопирован из Windows-версии: при первом `cargo build` Cargo сам добавит `flate2`/`tar`; для сборки через `nix build` сначала выполните `cargo generate-lockfile`.
+`flake.nix` даёт `devShell` с `rustc`/`cargo` для `x86_64-linux` и `aarch64-linux`. Зависимости — чистые Rust-краты (rustls вместо OpenSSL). `flake.lock` и `Cargo.lock` зафиксированы.
 
 ## Где лежат данные
 
@@ -69,16 +69,21 @@ $XDG_DATA_HOME/nixlauncher     # или ~/.local/share/nixlauncher
 
 ## Как работает обновление
 
-Каждый запуск читает подписанные `SHA256SUMS` и `SHA256SUMS.v2.sig` с `https://dl.playhorizon.dev/nightly/` и проверяет их тем же Ed25519-ключом Horizon, что и Eternal Launcher. Из подписанного списка берётся SHA-256 архива `horizon-linux-x86_64.tar.gz`; если для этого хэша ещё нет установленной сборки — архив скачивается, проверяется и распаковывается. Если всё уже на месте, повторной проверки тысяч файлов нет (маркер `complete-<tag>.json`) и старт занимает пару секунд.
+Каждый запуск читает подписанные `SHA256SUMS` и `SHA256SUMS.v2.sig` с `https://dl.playhorizon.dev/nightly/` и проверяет их Ed25519-ключом Horizon. Из списка берётся SHA-256 архива `horizon-linux-x86_64.tar.gz`; если для этого хэша ещё нет установленной сборки — архив скачивается, проверяется и распаковывается. Если всё на месте, повторной проверки тысяч файлов нет (маркер `complete-<tag>.json`) и старт занимает пару секунд.
 
-Дальше: `horizon-prepare --launch-api` → файлы Mojang 26.3 (закреплены в `research-lock.json`) → Java 25 → `horizon-prepare --complete` → `horizon-client` `--name <ник>` и переменные `HORIZON_OFFLINE_SKIN` / `HORIZON_OFFLINE_SKIN_MODEL`.
+Дальше: `horizon-prepare --launch-api` → файлы Mojang 26.3 (закреплены в `research-lock.json`) → Java 25 → `horizon-prepare --complete` → `horizon-client --name <ник>` и переменные `HORIZON_OFFLINE_SKIN` / `HORIZON_OFFLINE_SKIN_MODEL`.
 
 ## Архитектуры
 
-- `x86_64 / amd64 / x64`: официальная подписанная сборка `horizon-linux-x86_64.tar.gz` — работает.
-- `aarch64 / arm64`: код ищет `horizon-linux-aarch64.tar.gz` в подписанном списке. Сейчас в списке её нет, поэтому лаунчер честно скажет, что подписанной сборки для этой архитектуры нет. Как только Horizon её опубликует — подхватится без правки кода. Java на aarch64 берётся из запасного JDK Microsoft (`linux-aarch64`).
+- `x86_64 / amd64 / x64`: официальная подписанная сборка `horizon-linux-x86_64.tar.gz`.
+- `aarch64 / arm64`: код ищет `horizon-linux-aarch64.tar.gz` в подписанном списке. Сейчас её там нет — лаунчер скажет об этом явно. Как только Horizon опубликует сборку, она подхватится без правки кода. Java на aarch64 берётся из запасного JDK Microsoft (`linux-aarch64`).
 
-Для нового датированного релиза тег можно переопределить переменной `NIXLAUNCHER_HORIZON_TAG` (подпись всё равно проверяется).
+Для другого датированного релиза тег можно переопределить через `NIXLAUNCHER_HORIZON_TAG` (подпись всё равно проверяется).
+
+## CI / Release
+
+- `.github/workflows/ci.yml` — fmt, check, clippy и `nix develop --command cargo check` при пуше/PR.
+- `.github/workflows/release.yml` — сборка под x86_64 и aarch64 и загрузка `.tar.gz` в Release при теге `v*`.
 
 ## Структура
 
