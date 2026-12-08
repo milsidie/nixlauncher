@@ -13,8 +13,8 @@
 
 ```bash
 # CLI
-./clilauncher --nickname Marsedev --skin ./companion.png
-./clilauncher --nickname Marsedev --skin ./companion.png --check
+./clilauncher --nickname milsidie --skin ./companion.png
+./clilauncher --nickname milsidie --skin ./companion.png --check
 
 # Без ключей
 ./start-horizon
@@ -24,7 +24,7 @@
 
 ```json
 {
-  "nickname": "Marsedev",
+  "nickname": "milsidie",
   "skin": "companion.png",
   "width": 854,
   "height": 480
